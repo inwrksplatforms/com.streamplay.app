@@ -4,9 +4,6 @@ on:
   push:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,21 +23,40 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Extract Project ZIP
+      - name: Find and Extract Project ZIP
+        shell: bash
         run: |
-          mkdir -p project
-          unzip -q StreamPlay-AndroidTV-GitHub.zip -d project
-          ls -la project
-          test -f project/settings.gradle
+          set -e
+          ZIP_FILE="$(find . -type f -iname '*ExoPlayer*.zip' -print -quit)"
+          if [ -z "$ZIP_FILE" ]; then
+            ZIP_FILE="$(find . -type f -iname '*.zip' -print -quit)"
+          fi
+
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Using project archive: $ZIP_FILE"
+            mkdir -p project
+            unzip -oq "$ZIP_FILE" -d project
+            BUILD_DIR="project"
+          else
+            echo "No ZIP found; checking whether project files are already in repository root."
+            BUILD_DIR="."
+          fi
+
+          if [ ! -f "$BUILD_DIR/settings.gradle" ] && [ ! -f "$BUILD_DIR/settings.gradle.kts" ]; then
+            echo "ERROR: Gradle project not found in $BUILD_DIR"
+            echo "Repository files:"
+            find . -maxdepth 3 -type f | head -100
+            exit 1
+          fi
+
+          echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
-        run: |
-          cd project
-          gradle assembleDebug
+        run: gradle -p "$BUILD_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StreamPlay-APK
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          name: StreamPlay-AndroidTV-APK
+          path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
