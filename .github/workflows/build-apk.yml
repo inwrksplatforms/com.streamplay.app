@@ -1,16 +1,18 @@
-
 name: Build StreamPlay APK
 
 on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -24,16 +26,21 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Extract project ZIP
+      - name: Extract Project ZIP
         run: |
           mkdir -p project
           unzip -q StreamPlay-AndroidTV-GitHub.zip -d project
+          ls -la project
+          test -f project/settings.gradle
 
       - name: Build APK
-        run: gradle -p project assembleDebug
+        run: |
+          cd project
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: StreamPlay-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
