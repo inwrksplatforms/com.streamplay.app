@@ -1,0 +1,34 @@
+name: Build StreamPlay APK
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Find and Extract StreamPlay Project ZIP
+        run: |
+          ZIP=$(ls -1 *.zip 2>/dev/null | head -n 1)
+          echo "ZIP mila: $ZIP"
+          if [ -z "$ZIP" ]; then echo "Koi zip nahi mili"; ls -la; exit 1; fi
+          mkdir -p extracted
+          unzip -o "$ZIP" -d extracted
+          find extracted -maxdepth 3 -name settings.gradle
+      - name: Build APK
+        run: |
+          DIR=$(dirname $(find extracted -name settings.gradle | head -n 1))
+          echo "Project folder: $DIR"
+          cd "$DIR"
+          gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreamPlay-APK
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
