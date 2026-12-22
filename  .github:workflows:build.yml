@@ -1,0 +1,39 @@
+name: Build StreamPlay APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.zip'
+      - 'streamplay-ui.html'
+      - '.github/workflows/build.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Extract ZIP
+        run: |
+          ZIP=$(find . -maxdepth 3 -name 'StreamPlay-AndroidTV-Remote-UI-Combined-Fix.zip' | head -n 1)
+          echo "Zip: $ZIP"
+          ls -lh "$ZIP"
+          rm -rf extracted && mkdir extracted
+          unzip -o "$ZIP" -d extracted
+          ls extracted
+      - name: Build Debug APK
+        run: |
+          cd extracted
+          gradle assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamPlay-APK
+          path: extracted/app/build/outputs/apk/debug/*.apk
